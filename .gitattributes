@@ -1,0 +1,5 @@
+# Keep LF everywhere, also in clones made on Windows with core.autocrlf=true:
+# bash fails on CRLF scripts, and PowerShell reads LF .ps1 files fine.
+* text=auto eol=lf
+*.ttf binary
+*.zip binary

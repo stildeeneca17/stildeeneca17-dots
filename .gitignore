@@ -6,3 +6,6 @@
 .env.local
 *.backup
 stildeeneca_backup_*/
+
+# brew bundle lock files (older Homebrew versions write them next to the Brewfile)
+packages/*.lock.json

@@ -1,0 +1,131 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  SHFMT_VERSION: v3.15.0
+  STYLUA_VERSION: 2.7.0
+  SHELL_SCRIPTS: install.sh os/macos/install.sh os/linux/install.sh lib/*.sh tests/*.sh
+
+jobs:
+  lint:
+    name: Lint (shell, fish, Lua, JSON)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: shellcheck
+        run: |
+          # shellcheck disable=SC2086  # SHELL_SCRIPTS is a list of paths and globs
+          shellcheck -x -S style $SHELL_SCRIPTS
+
+      - name: shfmt
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/shfmt" \
+            "https://github.com/mvdan/sh/releases/download/${SHFMT_VERSION}/shfmt_${SHFMT_VERSION}_linux_amd64"
+          chmod +x "$RUNNER_TEMP/shfmt"
+          # shellcheck disable=SC2086  # SHELL_SCRIPTS is a list of paths and globs
+          "$RUNNER_TEMP/shfmt" -d $SHELL_SCRIPTS
+
+      - name: fish syntax
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq fish >/dev/null
+          fish --no-execute home/.config/fish/config.fish home/.config/fish/conf.d/*.fish home/.config/fish/functions/*.fish
+
+      - name: stylua
+        uses: JohnnyMorganz/stylua-action@v5
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          version: ${{ env.STYLUA_VERSION }}
+          args: --check --config-path home/.config/nvim/stylua.toml home/.config/nvim home/.config/wezterm tests/nvim-health.lua
+
+      - name: JSON
+        run: |
+          jq empty home/.config/nvim/lazy-lock.json home/.config/nvim/lazyvim.json
+
+  windows-lint:
+    name: Lint (PowerShell)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Parse with Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          $errors = $null
+          [void][System.Management.Automation.Language.Parser]::ParseFile("$PWD\os\windows\install.ps1", [ref]$null, [ref]$errors)
+          if ($errors) { $errors | ForEach-Object { Write-Error $_.Message }; exit 1 }
+          if ((Get-Content -Raw os\windows\install.ps1) -match '[^\x00-\x7F]') {
+            Write-Error 'install.ps1 must stay ASCII: Windows PowerShell 5.1 reads BOM-less files as Windows-1252'
+            exit 1
+          }
+
+      - name: PSScriptAnalyzer
+        shell: pwsh
+        run: |
+          Set-PSRepository PSGallery -InstallationPolicy Trusted
+          Install-Module PSScriptAnalyzer -Scope CurrentUser -Force
+          $findings = Invoke-ScriptAnalyzer -Path os/windows/install.ps1 -Severity Error, Warning, Information
+          $findings | Format-Table -AutoSize
+          if ($findings) { exit 1 }
+
+  dry-run:
+    name: Dry run (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: ./install.sh --dry-run --yes --profile all
+        run: ./install.sh --dry-run --yes --profile all
+
+      - name: Nothing was deployed
+        run: |
+          test ! -L "$HOME/.config/nvim"
+          test ! -L "$HOME/.config/fish/config.fish"
+          test ! -e "$HOME"/.stildeeneca_backup_* 2>/dev/null || { echo "a backup folder was created"; exit 1; }
+
+  macos-sim:
+    name: macOS simulation (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+
+      # On macOS, put /bin first so the installers run under Apple's bash 3.2, like on a new Mac
+      - name: tests/macos-sim.sh
+        run: |
+          if [ "$(uname)" = Darwin ]; then export PATH="/bin:/usr/bin:$PATH"; fi
+          bash --version | head -1
+          bash tests/macos-sim.sh
+
+  linux-container:
+    name: Real install in a container (${{ matrix.image }})
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ["ubuntu:24.04", "debian:12"]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: tests/linux-container.sh
+        run: bash tests/linux-container.sh "${{ matrix.image }}" core
