@@ -59,7 +59,10 @@ bundle_profile() {
   fi
 
   log_info "Installing packages/$name.Brewfile..."
-  if HOMEBREW_BUNDLE_NO_LOCK=1 brew bundle install --file="$file" --no-upgrade; then
+  local log
+  log="$(mktemp)"
+  if HOMEBREW_BUNDLE_NO_LOCK=1 brew bundle install --file="$file" --no-upgrade 2>&1 | tee "$log"; then
+    rm -f "$log"
     log_ok "packages/$name.Brewfile installed"
     return
   fi
@@ -69,6 +72,11 @@ bundle_profile() {
   for cmd in $essential; do
     command -v "$cmd" >/dev/null 2>&1 || missing="$missing $cmd"
   done
+  # Brewfiles declare their third-party taps as trusted; an older Homebrew may still refuse them
+  if grep -q "untrusted tap" "$log"; then
+    add_warning "Homebrew refused an untrusted tap in packages/$name.Brewfile. Run: brew update, then rerun ./install.sh (or trust it once: brew trust <tap>)"
+  fi
+  rm -f "$log"
   if [[ -n "$missing" ]]; then
     die "brew bundle failed for packages/$name.Brewfile and essential tools are missing:$missing"
   fi

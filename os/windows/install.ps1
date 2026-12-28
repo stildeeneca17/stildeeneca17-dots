@@ -4,12 +4,12 @@
 
 .DESCRIPTION
   Prepares the Windows side only: checks WSL 2 and Ubuntu, installs WezTerm, the MesloLGS Nerd Font,
-  win32yank (Neovim clipboard) and, with -WithDocker, Docker Desktop. Copies wezterm.lua to
-  %USERPROFILE%\.config\wezterm\. Fish, tmux, Neovim, OpenCode and the rest are installed inside
-  Ubuntu with ./install.sh.
+  win32yank (Neovim clipboard) and, with -WithDocker / -WithOrca, Docker Desktop and Orca Desktop.
+  Copies wezterm.lua to %USERPROFILE%\.config\wezterm\. Fish, tmux, Neovim, OpenCode and the rest are
+  installed inside Ubuntu with ./install.sh.
 
   Runs on Windows PowerShell 5.1 and PowerShell 7. Does not need to run as administrator: installers
-  that need it (WezTerm, Docker Desktop, wsl --update) ask for elevation themselves.
+  that need it (WezTerm, Docker Desktop, Orca, wsl --update) ask for elevation themselves.
 
 .PARAMETER DryRun
   Show every action without downloading, installing or copying anything.
@@ -17,18 +17,26 @@
 .PARAMETER WithDocker
   Also install Docker Desktop (WSL 2 engine). Without it, Docker is only checked.
 
+.PARAMETER WithOrca
+  Also install Orca Desktop (https://github.com/stablyai/orca). Without it, Orca is only checked.
+
 .PARAMETER Help
   Show this help.
 
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File os\windows\install.ps1 -DryRun
+
+.EXAMPLE
+  powershell -ExecutionPolicy Bypass -File os\windows\install.ps1 -WithDocker -WithOrca
 #>
 [CmdletBinding()]
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '', Justification = 'Interactive installer output')]
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', 'WithDocker', Justification = 'Read inside Install-DockerDesktop; the rule does not follow script-scope parameters into functions')]
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', 'WithOrca', Justification = 'Read inside Install-Orca; the rule does not follow script-scope parameters into functions')]
 param(
   [switch]$DryRun,
   [switch]$WithDocker,
+  [switch]$WithOrca,
   [switch]$Help
 )
 
@@ -199,6 +207,7 @@ function Test-Wsl {
   $distros = @(Get-WslDistro)   # @() keeps it an array when there is only one distro
   $ubuntu = @($distros | Where-Object { $_.Name -like 'Ubuntu*' })
   $script:Distro = $null
+  $script:DistroVersion = 0
 
   if ($distros.Count -eq 0) {
     Add-Warning 'No WSL distribution installed'
@@ -210,6 +219,7 @@ function Test-Wsl {
   }
   $chosen = if ($ubuntu.Count -gt 0) { $ubuntu[0] } else { $distros[0] }
   $script:Distro = $chosen.Name
+  $script:DistroVersion = $chosen.Version
   if ($chosen.Version -ne 2) {
     Add-Warning "$($chosen.Name) runs on WSL 1. Convert it (keeps your files) with: wsl --set-version $($chosen.Name) 2  - see https://learn.microsoft.com/windows/wsl/install"
   } else {
@@ -366,6 +376,31 @@ function Install-DockerDesktop {
   Add-ActionRequired ("Docker Desktop: open it, check Settings > General > 'Use WSL 2 based engine', then Settings > Resources > WSL Integration > enable $distroName > Apply & restart. Test inside Ubuntu: docker run --rm hello-world")
 }
 
+function Install-Orca {
+  Write-Step 'Orca Desktop'
+  $paths = @(
+    (Join-Path $env:LOCALAPPDATA 'Programs\orca\Orca.exe'),
+    (Join-Path $env:ProgramFiles 'Orca\Orca.exe')
+  )
+  $script:OrcaReady = $false
+  if (Test-AnyPath $paths) {
+    Write-Skip 'Orca Desktop already installed'
+    $script:OrcaReady = $true
+  } elseif (-not $WithOrca) {
+    Write-Skip 'Orca Desktop not installed (add -WithOrca to install it)'
+    return
+  } elseif (Install-WingetPackage 'StablyAI.Orca' 'Orca Desktop') {
+    $script:OrcaReady = $true
+  } elseif ($DryRun) {
+    $script:OrcaReady = $true   # so the dry run also shows the WSL host step
+  } else {
+    return
+  }
+  if ($script:Distro -and $script:DistroVersion -ne 2) {
+    Add-Warning "Orca can only use WSL 2 distros as hosts; convert $($script:Distro) first (see above)"
+  }
+}
+
 # ============================================================
 #   RUN
 # ============================================================
@@ -383,6 +418,7 @@ Install-NerdFont
 Install-Win32Yank
 Copy-WezTermConfig
 Install-DockerDesktop
+Install-Orca
 
 Write-Host ''
 Write-Host '  ------------------------------------------------------' -ForegroundColor Green
@@ -409,4 +445,12 @@ Write-Host "  $n. Open WezTerm (it starts in Ubuntu) and install the dotfiles in
 Write-Host '       sudo apt update && sudo apt install -y git'
 Write-Host '       git clone https://github.com/stildeeneca17/stildeeneca17-dots.git ~/dotfiles'
 Write-Host '       cd ~/dotfiles && ./install.sh --dry-run --profile core,ai'
+$n++
+if ($script:OrcaReady) {
+  $hostName = if ($script:Distro) { $script:Distro } else { 'Ubuntu' }
+  Write-Host "  $n. Orca: add $hostName as a WSL host, so git, terminals and agents run inside Linux:"
+  Write-Host '       open Orca > Settings > Remote hosts > WSL hosts > Add WSL distro'
+  Write-Host "       pick $hostName > Add host (first setup takes about a minute), keep 'Connect on launch' on."
+  Write-Host "       It should show '$hostName (WSL)' as Connected. Then add your projects from that host."
+}
 Write-Host ''

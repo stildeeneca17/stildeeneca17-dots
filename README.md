@@ -12,10 +12,11 @@ para Ubuntu/Debian nativo.
 | Docker | Docker Desktop (perfil `devops`) | Docker Desktop (motor WSL 2) | CLI y socket expuestos por Docker Desktop |
 | Fish, Starship, Tmux, Neovim, Git | ✔ | — | ✔ |
 | OpenCode 2, Claude Code, Codex, Gemini CLI, Engram | ✔ | — | ✔ |
+| [Orca Desktop](https://github.com/stablyai/orca) (opcional) | Perfil `orca` | `install.ps1 -WithOrca`; usa Ubuntu como host WSL | — (lo sirve Orca desde Windows) |
 | Gestor de paquetes | Homebrew | winget | Homebrew (APT solo para sus prerrequisitos) |
 
 En Windows **todo el entorno de trabajo vive dentro de Ubuntu**. En Windows solo se instalan la terminal, la fuente,
-`win32yank` y, si lo pides, Docker Desktop.
+`win32yank` y, si los pides, Docker Desktop y Orca Desktop.
 
 La configuración es una sola para todos los sistemas (`home/`). Las diferencias (rutas de Homebrew, portapapeles,
 dominio WSL de WezTerm) se resuelven en tiempo de ejecución dentro de cada archivo.
@@ -47,6 +48,7 @@ cada una e instala las marcadas con ✱.
 | **MesloLGS Nerd Font** ✱ | Iconos de Starship, eza y Neovim | `install.ps1` la instala para el usuario actual (Nerd Fonts v3.5.1, SHA-256 verificado). Manual: [Nerd Fonts releases](https://github.com/ryanoasis/nerd-fonts/releases) |
 | **win32yank** ✱ | Portapapeles rápido de Neovim en WSL (sin él, Neovim usa PowerShell y tarda ~0,4 s al pegar) | `winget install --id equalsraf.win32yank -e` |
 | **Docker Desktop** ✱ (opcional) | Docker dentro de Ubuntu sin instalar Docker Engine en la distro | `install.ps1 -WithDocker`, o `winget install --id Docker.DockerDesktop -e` |
+| **Orca Desktop** ✱ (opcional) | Trabajar con varios agentes en paralelo; con Ubuntu como host WSL, git, terminales y agentes corren dentro de Linux | `install.ps1 -WithOrca`, o `winget install --id StablyAI.Orca -e` |
 
 #### Docker Desktop y WSL
 
@@ -91,9 +93,6 @@ Ten en cuenta:
 
 ## 2. Instalación
 
-> **Mientras estos cambios estén en la rama `feat/multiplatform`** (y no en `main`), añade `-b feat/multiplatform`
-> a cada `git clone` y usa `feat/multiplatform` en lugar de `main` en la URL del ZIP de Windows.
-
 ### macOS
 
 En Terminal o iTerm2:
@@ -103,13 +102,16 @@ xcode-select --install                 # solo si aún no tienes las Command Line
 git clone https://github.com/stildeeneca17/stildeeneca17-dots.git ~/dotfiles
 cd ~/dotfiles
 ./install.sh --dry-run --profile all   # vista previa, no cambia nada
-./install.sh --profile all             # todo (lo que instalaba siempre la versión anterior)
+./install.sh --profile all             # todo, incluido Orca Desktop (perfil orca)
 exec fish
 ```
 
+Para elegir perfiles, por ejemplo sin Orca ni Docker Desktop: `./install.sh --profile core,ai,languages`.
+
 ### Windows + WSL2
 
-Se hace en tres pasos. Los dos primeros, en **PowerShell de Windows**; el tercero, **dentro de Ubuntu**.
+Se hace en cuatro pasos: los dos primeros en **PowerShell de Windows**, el tercero **dentro de Ubuntu** y el
+cuarto, si instalas Orca, **en Orca**.
 
 **Paso 1 — WSL 2 y Ubuntu (solo si no los tienes).** Comprueba con `wsl -l -v`: si aparece `Ubuntu` con VERSION `2`,
 salta al paso 2. Si no, abre PowerShell **como administrador** y ejecuta:
@@ -121,7 +123,7 @@ wsl --install -d Ubuntu
 Reinicia Windows, abre **Ubuntu** desde el menú Inicio y crea tu usuario y contraseña de Linux (esto es interactivo y
 no se automatiza).
 
-**Paso 2 — Host Windows: WezTerm, fuente, win32yank y, opcionalmente, Docker Desktop.** En PowerShell **normal** (sin
+**Paso 2 — Host Windows: WezTerm, fuente, win32yank y, opcionalmente, Docker Desktop y Orca.** En PowerShell **normal** (sin
 administrador). No necesitas Git en Windows: descarga el repo como ZIP.
 
 ```powershell
@@ -129,10 +131,10 @@ Invoke-WebRequest https://github.com/stildeeneca17/stildeeneca17-dots/archive/re
 Expand-Archive $env:TEMP\dots.zip -DestinationPath $env:TEMP\dots -Force
 cd $env:TEMP\dots\stildeeneca17-dots-main
 powershell -ExecutionPolicy Bypass -File os\windows\install.ps1 -DryRun       # vista previa
-powershell -ExecutionPolicy Bypass -File os\windows\install.ps1 -WithDocker   # sin -WithDocker, no instala Docker Desktop
+powershell -ExecutionPolicy Bypass -File os\windows\install.ps1 -WithDocker -WithOrca
 ```
 
-Con la rama `feat/multiplatform`, la carpeta descomprimida se llama `stildeeneca17-dots-feat-multiplatform`.
+`-WithDocker` instala Docker Desktop y `-WithOrca` instala Orca Desktop; quita el que no quieras.
 
 Si ya clonaste el repo dentro de Ubuntu, puedes ejecutar el script desde ahí sin descargar nada:
 
@@ -156,6 +158,19 @@ cd ~/dotfiles
 exec fish
 ```
 
+**Paso 4 — Orca: añadir Ubuntu como host WSL (solo con `-WithOrca`).** Así Orca ejecuta git, las terminales y los
+agentes que instalaste en el paso 3 dentro de Linux, no en Windows. Es un paso de la interfaz de Orca y no se
+automatiza (`install.ps1` lo recuerda al final):
+
+1. Abre **Orca** → **Settings** → **Remote hosts**.
+2. En **WSL hosts**, comprueba que **WSL distros as hosts** está activado (viene activado).
+3. Pulsa **Add WSL distro**, elige tu **Ubuntu** y pulsa **Add host** (o **Start and add** si la distro está parada).
+   La primera vez instala el servidor de Orca en la distro y tarda alrededor de un minuto.
+4. Deja activado **Connect on launch**. Debe aparecer **Ubuntu (WSL)** como **Connected**.
+5. Añade tus proyectos desde ese host (rutas de Linux, por ejemplo `~/code/...`).
+
+Detalles: [WSL hosts en la documentación de Orca](https://github.com/stablyai/orca/blob/main/docs/site/content/docs/wsl-hosts.mdx).
+
 ### Ubuntu / Debian nativo
 
 Igual que el paso 3 de Windows, con tu usuario normal (no root). La Nerd Font la instalas y seleccionas tú en tu
@@ -165,13 +180,13 @@ terminal.
 
 | Opción | Efecto |
 |---|---|
-| `--profile <lista>` | Perfiles separados por coma: `core` (siempre incluido), `ai`, `devops`, `languages`, `zsh` o `all`. Sin esta opción, solo `core` |
+| `--profile <lista>` | Perfiles separados por coma: `core` (siempre incluido), `ai`, `devops`, `languages`, `zsh`, `orca` o `all`. Sin esta opción, solo `core` |
 | `--dry-run` | Muestra cada acción sin instalar, crear ni mover nada |
 | `--yes` | Sin preguntas (no cambia el shell por defecto) |
 | `--set-shell` | Cambia el shell por defecto a fish sin preguntar |
 | `--help` | Ayuda |
 
-`os\windows\install.ps1` acepta `-DryRun`, `-WithDocker` y `-Help`.
+`os\windows\install.ps1` acepta `-DryRun`, `-WithDocker`, `-WithOrca` y `-Help`.
 
 | Perfil | Contenido |
 |---|---|
@@ -180,6 +195,7 @@ terminal.
 | `devops` | kubectl, helm, k9s, stern, argocd, flux, terraform, skopeo, azure-cli, lazydocker. En macOS, también Docker Desktop y ngrok |
 | `languages` | python, pyenv, pyenv-virtualenv, deno, uv, poetry, pnpm |
 | `zsh` | zsh, Oh My Zsh, Powerlevel10k, zsh-autosuggestions, zsh-syntax-highlighting |
+| `orca` | Solo macOS: [Orca Desktop](https://github.com/stablyai/orca) (`brew install --cask stablyai/orca/orca`, macOS 13.4 o superior). En Linux no hace nada; en Windows usa `install.ps1 -WithOrca` |
 
 ---
 
@@ -190,6 +206,8 @@ terminal.
 - `~/.gitconfig` no se toca. La config común está en `~/.config/git/config` y `~/.config/git/ignore`, y tu identidad
   y credenciales siguen en `~/.gitconfig`.
 - Los paquetes se instalan con `brew bundle --no-upgrade`: lo que ya está instalado no se actualiza.
+- Los taps de terceros (`gentleman-programming/tap`, `fluxcd/tap`, `hashicorp/tap`, `stablyai/orca`) se declaran
+  con `trusted: true` en su Brewfile: las versiones recientes de Homebrew no cargan fórmulas de taps no confiables.
 - OpenCode 2 se instala con [el script oficial](https://opencode.ai/docs) en `~/.opencode/bin`, **sin
   configuración**: los agentes, MCP y modelos se configuran desde OpenCode (`/connect`) o con `engram setup opencode`.
 - En Windows, `wezterm.lua` se **copia** (no se enlaza) a `%USERPROFILE%\.config\wezterm\`. Vuelve a ejecutar
@@ -251,6 +269,8 @@ gh auth login && gh auth setup-git      # credenciales de Git, igual en macOS y 
   usan el contexto de kubectl y el Docker activos.
 - **Python:** `pyenv versions`; entornos con `pyenv virtualenv <versión> <nombre>`. `direnv allow` en carpetas con
   `.envrc`.
+- **Orca Desktop:** en macOS, ábrelo desde Aplicaciones y añade tu primer repo. En Windows, añade Ubuntu como host
+  WSL (paso 4 de la instalación).
 - **Varios (macOS):** `mkcert -install` (CA local), `ngrok config add-authtoken <token>`.
 
 Las credenciales nunca se guardan en el repo.
@@ -284,7 +304,7 @@ install.sh          Punto de entrada: detecta macOS / Linux / WSL y ejecuta os/<
 home/               Configuración (espejo de $HOME), se enlaza
 os/macos/           Instalador macOS
 os/linux/           Instalador Ubuntu/Debian y WSL
-os/windows/         Instalador del host Windows (WSL, WezTerm, fuente, win32yank, Docker Desktop)
+os/windows/         Instalador del host Windows (WSL, WezTerm, fuente, win32yank, Docker Desktop, Orca)
 packages/           Un Brewfile por perfil y apt.txt
 lib/                Funciones bash compartidas por los instaladores
 tests/              Simulación de macOS e instalación real en contenedor
@@ -321,6 +341,8 @@ Ubuntu 24.04 y Debian 12.
 | `opencode --version` muestra 1.x | Hay un V1 de Homebrew o npm antes en el PATH: `type -a opencode`. Desinstálalo y vuelve a ejecutar `./install.sh` |
 | OpenCode avisa de plugins que no cargan | `~/.config/opencode/plugins/` tiene plugins de OpenCode 1 (el instalador los lista). Sácalos de esa carpeta; para Engram, `engram setup opencode` |
 | El instalador avisa de que un Brewfile falló en parte | Lista las entradas pendientes; vuelve a ejecutar `brew bundle --file=packages/<perfil>.Brewfile` para ver el error |
+| `Refusing to load formula … from untrusted tap` | Tu copia del repo es anterior a la declaración `trusted: true`: `git pull` y vuelve a ejecutar `./install.sh`. Si persiste, `brew update`, o confía en el tap una vez: `brew trust <tap>` |
+| Orca no muestra la distro o no conecta | Debe ser WSL 2 (`wsl -l -v`) y estar activado *WSL distros as hosts* en Settings → Remote hosts. Con la distro parada, pulsa **Start** o **Connect** |
 | Todo va lento en WSL | El proyecto está en `/mnt/c`. Muévelo a `~/code` |
 
 ## Documentación

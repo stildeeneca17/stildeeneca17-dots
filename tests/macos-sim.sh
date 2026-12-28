@@ -50,7 +50,7 @@ chmod +x "$HOME/.opencode/bin/opencode"
 SCRIPT
     ;;
   *ohmyzsh*) echo 'mkdir -p "$HOME/.oh-my-zsh/custom/themes"' >"$out" ;;
-  *claude.ai*) printf 'printf "#!/bin/sh\\n" >"$STUB/claude"; chmod +x "$STUB/claude"\n' >"$out" ;;
+  *claude.ai*) printf 'mkdir -p "$HOME/.local/bin"; printf "#!/bin/sh\\n" >"$HOME/.local/bin/claude"; chmod +x "$HOME/.local/bin/claude"\n' >"$out" ;;
   *chatgpt.com*) printf 'printf "#!/bin/sh\\n" >"$STUB/codex"; chmod +x "$STUB/codex"\n' >"$out" ;;
   *) : >"$out" ;;
 esac
@@ -123,6 +123,8 @@ chk "one backup folder with old nvim (incl. own file), tmux.conf, config.fish an
 chk "default shell switched with --set-shell" '[ "$(cat "$STATE/shell")" = "$FISH" ]'
 chk "stale link to a deleted repo file removed" '[ ! -L "$HOME/.config/fish/conf.d/deno.fish" ] && grep -q "Removed stale link" "$T/out3"'
 chk "last run makes 0 changes" '[ "$(changes "$T/out4")" = 0 ]'
+chk "orca profile (in --profile all) installs packages/orca.Brewfile" 'grep -q "brew bundle orca.Brewfile" "$STATE/calls"'
+chk "next steps mention Orca" 'grep -q "Orca  *open Orca from Applications" "$T/out2"'
 
 if [ "$FAILS" -gt 0 ]; then
   echo "── install output (run 2):"

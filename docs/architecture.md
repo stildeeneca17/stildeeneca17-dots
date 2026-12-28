@@ -71,6 +71,14 @@ Un Brewfile por perfil en `packages/`. Homebrew también se usa en Linux para te
 (el `nvim` de APT en Ubuntu 24.04 es 0.9.x y LazyVim necesita uno reciente). APT solo instala los prerrequisitos de
 Homebrew (`packages/apt.txt`).
 
+Los taps de terceros (`gentleman-programming/tap`, `fluxcd/tap`, `hashicorp/tap`, `stablyai/orca`) llevan
+`trusted: true` en su Brewfile. Las versiones recientes de Homebrew se niegan a cargar fórmulas de taps no confiables
+(*Refusing to load formula … from untrusted tap*); declararlo en el Brewfile deja la confianza versionada junto al
+paquete. Si un Homebrew antiguo aún lo rechaza, `bundle_profile` lo detecta en la salida y avisa con el comando.
+
+Orca Desktop (perfil `orca`) solo se instala en macOS, como cask del tap oficial `stablyai/orca`. En Linux el perfil
+no hace nada: en WSL, Orca corre en Windows y usa la distro como host.
+
 Lo que no está en Homebrew se instala con su script oficial, descargado a un archivo temporal antes de ejecutarlo:
 OpenCode 2, Claude Code, Codex, Oh My Zsh. Gemini CLI va por npm (la fórmula de Homebrew está deshabilitada).
 
@@ -87,5 +95,7 @@ quickfix con sus cambios. El TUI se abre en una terminal de snacks.nvim (`<leade
 
 `os/windows/install.ps1` es independiente del resto: comprueba la versión de Windows, la virtualización y WSL (lee
 las distros del registro `HKCU:\...\Lxss`, porque la salida de `wsl -l -v` está traducida y en UTF-16), e instala con
-winget WezTerm, win32yank y, con `-WithDocker`, Docker Desktop. La fuente se descarga archivo a archivo desde el tag
+winget WezTerm, win32yank y, con `-WithDocker` / `-WithOrca`, Docker Desktop y Orca Desktop (`StablyAI.Orca`). Añadir
+la distro como host WSL de Orca es un paso de su interfaz (Settings → Remote hosts → Add WSL distro) sin CLI, así que
+el script lo muestra en los pasos siguientes. La fuente se descarga archivo a archivo desde el tag
 `v3.5.1` de Nerd Fonts con hashes fijados. No necesita ejecutarse como administrador.
