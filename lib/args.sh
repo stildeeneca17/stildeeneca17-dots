@@ -5,7 +5,7 @@ DRY_RUN=false
 ASSUME_YES=false
 SET_SHELL=false
 PROFILES="core"
-VALID_PROFILES="core ai devops languages zsh"
+VALID_PROFILES="core ai devops languages zsh orca"
 
 usage() {
   cat <<EOF
@@ -20,6 +20,7 @@ usage() {
                     devops     kubectl, helm, k9s, argocd, flux, terraform, azure-cli, Docker Desktop
                     languages  python, pyenv, deno, uv, poetry, pnpm
                     zsh        zsh, Oh My Zsh, Powerlevel10k
+                    orca       Orca Desktop (macOS; on Windows use install.ps1 -WithOrca)
                     all        every profile above
   --dry-run         Show every action without installing, creating or moving anything
   --yes             Do not ask questions (does not change the default shell)

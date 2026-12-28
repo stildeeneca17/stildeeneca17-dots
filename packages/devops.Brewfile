@@ -1,7 +1,8 @@
 # devops — Kubernetes, IaC, cloud and containers.
 
-tap "fluxcd/tap"
-tap "hashicorp/tap"
+# Third-party taps must be trusted, or recent Homebrew refuses to load their formulae
+tap "fluxcd/tap", trusted: true
+tap "hashicorp/tap", trusted: true
 
 brew "kubernetes-cli"
 brew "helm"

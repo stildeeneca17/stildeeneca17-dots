@@ -1,6 +1,6 @@
 # Plan de implementación — dotfiles multiplataforma (macOS + Windows/WSL2) con OpenCode 2
 
-**Estado:** fases 0 a 6 implementadas. Pendiente de validar en equipos reales (Mac y PC con Windows) y en la CI de
+**Estado:** fases 0 a 7 implementadas. Pendiente de validar en equipos reales (Mac y PC con Windows) y en la CI de
 GitHub.
 **Origen:** una RFC de migración a Windows/WSL2 con OpenCode 2 entregada como insumo (no está en el repo). Este
 plan la concretó y la corrigió donde la revisión encontró problemas (sección 2). Su README propuesto se integró en
@@ -310,7 +310,26 @@ lo que era de OpenCode 1.
 - Se escribió `docs/architecture.md`. No se crearon `docs/opencode-v2.md` ni `docs/troubleshooting.md`: la migración
   de OpenCode se descartó (su estado está en la fase 5) y los problemas frecuentes
   están en el README.
-- Falta que la CI corra en GitHub, al subir los cambios.
+- La CI pasó entera en GitHub y la rama se fusionó en `main`.
+
+### Fase 7 — Orca Desktop y taps de terceros (tras la primera prueba en Windows)
+
+- **Taps no confiables.** La primera instalación real con `--profile all` en WSL falló en `engram`, `gentle-ai`,
+  `gga`, `flux` y `terraform`: las versiones recientes de Homebrew no cargan fórmulas de taps de terceros sin
+  confianza explícita. Los Brewfiles declaran ahora `tap "…", trusted: true` (comprobado en el contenedor oficial
+  `homebrew/brew`: sin la opción falla igual; con ella instala). `bundle_profile` detecta el mensaje y avisa.
+  La CI instala ahora `core,ai,devops,languages` en Ubuntu 24.04 y comprueba cada Brewfile, para que no vuelva a
+  pasar desapercibido.
+- **Orca Desktop**, opcional y solo en Windows y macOS:
+  - Windows: `install.ps1 -WithOrca` (`winget install --id StablyAI.Orca -e`). Añadir la distro como host WSL es un
+    paso de la interfaz de Orca sin CLI, así que el script lo muestra al final y el README lo detalla (paso 4).
+  - macOS: perfil `orca` (`packages/orca.Brewfile`, cask `stablyai/orca/orca`, incluido en `--profile all`).
+  - Linux nativo: el perfil `orca` no hace nada.
+- El README dejó de mencionar la rama temporal de la primera migración: todos los comandos usan `main`.
+- **Idempotencia con el perfil `ai`.** Al ampliar la prueba en contenedor apareció que la segunda ejecución
+  reinstalaba Claude Code y Codex: sus instaladores oficiales los dejan en `~/.local/bin`, que no siempre está en el
+  PATH del shell que ejecuta `./install.sh`. `step_ai` añade ahora `~/.local/bin` y `~/.opencode/bin` al PATH antes de
+  comprobarlos. La simulación de macOS cubre el caso.
 
 ---
 

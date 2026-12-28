@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Real install in a clean Ubuntu container (needs Docker and internet, takes ~6 min):
-# installs the given profiles twice as a non-root user with sudo, then checks that the second run
-# makes 0 changes, that the main tools are on PATH and that LazyVim passes :checkhealth lazy.
+# Real install in a clean Ubuntu/Debian container (needs Docker and internet; ~6 min for core,
+# ~15 min with ai,devops,languages): installs the given profiles twice as a non-root user with sudo,
+# then checks that the second run makes 0 changes, that every selected Brewfile is satisfied (third-party
+# taps included), that the main tools are on PATH and that LazyVim passes :checkhealth lazy.
 #
 #   tests/linux-container.sh [image] [profiles]     defaults: ubuntu:24.04 core
 set -euo pipefail
@@ -46,6 +47,14 @@ for c in fish starship tmux nvim git delta rg fd fzf lazygit eza bat zoxide tree
 done
 chk "configs are symlinks into the repo" "[ -L ~/.config/nvim ] && [ -L ~/.config/tmux/tmux.conf ] && [ -L ~/.config/fish/config.fish ]"
 chk "fish loads the config" "fish -i -c \"set -q HOMEBREW_PREFIX\" </dev/null >/dev/null 2>&1"
+chk "no Brewfile left partly installed" "! grep -q \"partly failed\" /tmp/run1.log"
+chk "no untrusted-tap refusals" "! grep -q \"untrusted tap\" /tmp/run1.log"
+for p in ${PROFILES//,/ }; do
+  [ -f packages/$p.Brewfile ] || continue
+  chk "packages/$p.Brewfile satisfied" "brew bundle check --file=packages/$p.Brewfile --no-upgrade >/dev/null 2>&1"
+done
+case ",$PROFILES," in *,ai,*) for c in engram gga; do chk "$c on PATH (third-party tap)" "command -v $c >/dev/null"; done ;; esac
+case ",$PROFILES," in *,devops,*) for c in flux terraform; do chk "$c on PATH (third-party tap)" "command -v $c >/dev/null"; done ;; esac
 
 timeout 900 nvim --headless "+Lazy! sync" +qa >/tmp/lazy.log 2>&1
 chk "LazyVim installed its plugins" "[ \"\$(ls ~/.local/share/nvim/lazy | wc -l)\" -gt 20 ]"

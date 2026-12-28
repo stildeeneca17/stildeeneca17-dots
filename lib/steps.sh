@@ -34,8 +34,13 @@ bundle_selected_profiles() {
   log_step "📦  Packages"
   bundle_profile core "fish nvim tmux git"
   for extra in "$@"; do bundle_profile "$extra"; done
-  for profile in ai devops languages zsh; do
-    if has_profile "$profile"; then bundle_profile "$profile"; fi
+  for profile in ai devops languages zsh orca; do
+    has_profile "$profile" || continue
+    if [[ "$profile" == orca && "$(uname -s)" != Darwin ]]; then
+      log_skip "orca — Orca Desktop runs on the Windows host (os\\windows\\install.ps1 -WithOrca) or on macOS, not here"
+      continue
+    fi
+    bundle_profile "$profile"
   done
 }
 
@@ -55,6 +60,10 @@ print_next_steps() {
   done
   if has_profile ai; then
     echo -e "  ${CYAN}$n.${RESET}  Engram              ${DIM}engram setup opencode && engram setup claude-code${RESET}"
+    n=$((n + 1))
+  fi
+  if has_profile orca && [[ "$(uname -s)" == Darwin ]]; then
+    echo -e "  ${CYAN}$n.${RESET}  Orca                ${DIM}open Orca from Applications and add your first repo${RESET}"
   fi
   echo ""
 }
@@ -190,6 +199,10 @@ step_zsh() {
 
 step_ai() {
   log_step "🤖  AI tools"
+  # The official installers put claude and codex in ~/.local/bin and opencode in ~/.opencode/bin.
+  # Without these on PATH, a shell that does not add them would see the tools as missing and reinstall.
+  case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) PATH="$HOME/.local/bin:$PATH" ;; esac
+  case ":$PATH:" in *":$HOME/.opencode/bin:"*) ;; *) PATH="$HOME/.opencode/bin:$PATH" ;; esac
   step_opencode
   install_remote claude "Claude Code" https://claude.ai/install.sh bash https://claude.ai/code
   install_remote codex "Codex CLI" https://chatgpt.com/codex/install.sh sh https://developers.openai.com/codex/cli
