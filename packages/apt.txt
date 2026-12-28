@@ -1,0 +1,8 @@
+# Ubuntu/Debian packages installed with apt before Homebrew (its documented prerequisites).
+# Everything else comes from packages/*.Brewfile.
+build-essential
+procps
+curl
+file
+git
+ca-certificates

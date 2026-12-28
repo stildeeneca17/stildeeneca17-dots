@@ -1,0 +1,24 @@
+# stildeeneca17 — shared Git config, linked to ~/.config/git/config.
+# Git also reads ~/.gitconfig, which stays local: put user.name / user.email there
+# with `git config --global`. Global ignores live next to this file (~/.config/git/ignore),
+# which is Git's default excludesFile.
+#
+# No credential helper here: on macOS, Homebrew's and Apple's git already use osxkeychain
+# (system config). Elsewhere, `gh auth login && gh auth setup-git` adds one to ~/.gitconfig.
+[init]
+	defaultBranch = main
+[pull]
+	rebase = false
+[core]
+	pager = delta
+[interactive]
+	diffFilter = delta --color-only
+[delta]
+	navigate = true
+	side-by-side = true
+	line-numbers = true
+	syntax-theme = Dracula
+[merge]
+	conflictstyle = diff3
+[diff]
+	colorMoved = default
